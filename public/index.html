@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>방역 작전 — 친구들과 하는 협력 보드게임</title>
+<meta name="theme-color" content="#0a1020">
+<style>
+  :root {
+    --bg: #080d1a; --panel: #111a2e; --panel2: #18243d; --line: #26344f;
+    --text: #e9eef8; --muted: #93a0b8; --accent: #4fd1a5; --warn: #ff6b6b; --gold: #f1c75b;
+    --blue: #4ea1ff; --yellow: #f5c84b; --purple: #b07cff; --red: #ff5a5f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 9px; padding: 9px 12px; background: var(--panel2); color: var(--text); }
+  button:disabled { opacity: .4; cursor: default; }
+  input, select { font: inherit; background: #0a1222; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+
+  /* 입장 */
+  #join { min-height: 100%; display: grid; place-items: center; padding: 20px;
+    background: radial-gradient(ellipse at 50% 0%, #1b2d55 0%, var(--bg) 60%); }
+  .jcard { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px; }
+  .jcard h1 { margin: 0 0 4px; font-size: 26px; } .jcard h1 span { color: var(--accent); }
+  .jcard label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .primary { width: 100%; margin-top: 18px; background: var(--accent); color: #06231a; font-weight: 800; padding: 12px; }
+  .primary.alt { background: var(--panel2); color: var(--text); }
+  .or { text-align: center; color: var(--muted); font-size: 13px; margin: 20px 0 0; }
+  .err { color: #ff9a9f; font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+  /* 게임 */
+  #game { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+  .topbar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .topbar .title { font-weight: 800; } .topbar .title span { color: var(--accent); }
+  .code { font-weight: 800; letter-spacing: 2px; background: #0a1222; padding: 5px 9px; border-radius: 8px; color: var(--gold); }
+  .topbar button { padding: 6px 10px; font-size: 13px; }
+  .sp { flex: 1; }
+  .main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+  .left { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+
+  .hud { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #0c1426; align-items: center; font-size: 13px; }
+  .hud .k { color: var(--muted); margin-right: 5px; }
+  .meter { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .meter i { width: 10px; height: 14px; border-radius: 3px; background: #ffffff18; }
+  .meter i.on { background: var(--warn); }
+  .rates { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .rates b { min-width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; background: #ffffff10; color: var(--muted); }
+  .rates b.on { background: var(--gold); color: #2a1f00; }
+  .cures { display: inline-flex; gap: 5px; vertical-align: middle; }
+  .vial { width: 22px; height: 22px; border-radius: 50%; border: 2px solid currentColor; display: grid; place-items: center; font-size: 11px; font-weight: 800; opacity: .35; }
+  .vial.cured { opacity: 1; background: currentColor; }
+  .vial.cured span { color: #0a1020; }
+  .vial.erad { opacity: 1; background: currentColor; box-shadow: 0 0 10px currentColor; }
+
+  .mapwrap { overflow: auto; min-height: 0; position: relative; background: #0a1222; }
+  svg.map { display: block; width: 100%; height: 100%; min-width: 860px; user-select: none; }
+  .city { cursor: pointer; }
+  .city text { font-size: 12px; fill: #d6deee; paint-order: stroke; stroke: #080d1a; stroke-width: 3px; pointer-events: none; }
+  .turnbar { padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--line); font-size: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .turnbar .pill { padding: 4px 10px; border-radius: 999px; background: #ffffff12; }
+  .turnbar .pill.me { background: var(--accent); color: #06231a; font-weight: 800; }
+
+  .side { border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; min-height: 0; }
+  .sec { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .sec h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .4px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .acts button { font-size: 13px; padding: 8px 10px; }
+  .acts .go { background: #1d3b33; color: #bff3df; }
+  .acts .end { background: #3a2530; color: #ffc0c7; }
+  .cityhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+  .cards { display: flex; flex-wrap: wrap; gap: 5px; }
+  .card { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 8px; background: #0a1222; border-left: 4px solid; font-size: 13px; cursor: pointer; }
+  .card.ev { border-left-color: var(--gold); background: #2a2410; }
+  .card button { padding: 2px 7px; font-size: 11px; border-radius: 6px; background: #ffffff18; }
+  .card button.del { background: #5a2a32; color: #ffd0d5; }
+  .player { padding: 8px 0; border-bottom: 1px dashed #ffffff12; }
+  .player:last-child { border-bottom: 0; }
+  .player .top { display: flex; align-items: center; gap: 7px; font-size: 14px; margin-bottom: 5px; }
+  .pawn { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #0008; flex: none; }
+  .role { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #ffffff14; color: var(--muted); }
+  .player .where { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .tabs button { padding: 5px 10px; font-size: 12px; background: transparent; color: var(--muted); }
+  .tabs button.on { background: #0a1222; color: var(--text); }
+  .feed { max-height: 240px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; background: #0a1222; border-radius: 8px; padding: 8px 10px; }
+  .feed .h { color: var(--text); font-weight: 700; margin-top: 3px; }
+  .feed .l { color: var(--muted); }
+  .feed .c b { color: var(--gold); margin-right: 4px; }
+  .chatbox { display: flex; gap: 6px; margin-top: 6px; }
+  .chatbox input { padding: 7px 9px; }
+  .chatbox button { padding: 7px 10px; }
+  .banner { padding: 14px; border-radius: 12px; margin-bottom: 8px; font-weight: 700; }
+  .banner.win { background: #143b2e; color: #b9f5dc; }
+  .banner.lose { background: #3b1520; color: #ffc0c7; }
+  .help { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .help b { color: var(--text); }
+  .infd { display: flex; flex-wrap: wrap; gap: 4px; }
+  .infd span { font-size: 11px; padding: 2px 6px; border-radius: 5px; background: #0a1222; border-left: 3px solid; }
+  .toast { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); background: #000d; padding: 10px 16px; border-radius: 10px; z-index: 50; font-size: 14px; pointer-events: none; transition: opacity .3s; max-width: 90vw; }
+  .modal { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 40; padding: 16px; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: 100%; max-width: 340px; max-height: 80vh; overflow-y: auto; }
+  .modal .box h4 { margin: 0 0 10px; }
+  .modal .opts { display: grid; gap: 6px; }
+
+  @media (max-width: 900px) {
+    #game { height: auto; min-height: 100%; }
+    .main { grid-template-columns: 1fr; }
+    .side { border-left: 0; overflow: visible; }
+    .left { grid-template-rows: auto auto auto; }
+    .mapwrap { max-height: 60vh; }
+    svg.map { height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<section id="join" class="hidden">
+  <div class="jcard">
+    <h1>방역 <span>작전</span></h1>
+    <div class="muted" style="font-size:14px">친구들과 힘을 합쳐 네 가지 바이러스의 백신을 만드는 협력 게임</div>
+    <label for="nick">닉네임</label>
+    <input id="nick" maxlength="12" placeholder="예: 지연">
+    <button class="primary" id="do-create">새 방 만들기</button>
+    <div class="or">또는 친구 방에 참가</div>
+    <label for="code">방 코드</label>
+    <input id="code" maxlength="5" style="text-transform:uppercase;letter-spacing:3px" placeholder="5자리 코드">
+    <button class="primary alt" id="do-join">입장</button>
+    <div class="err" id="jerr"></div>
+    <div class="muted" style="font-size:12px;margin-top:10px">방을 만든 뒤 위쪽 <b>초대 링크</b>를 친구들에게 보내면 돼요. 2~4명이 같이 해요.</div>
+  </div>
+</section>
+
+<section id="game" class="hidden">
+  <header class="topbar">
+    <span class="title">🦠 방역 <span>작전</span></span>
+    <span class="code" id="t-code"></span>
+    <button id="copy">🔗 초대 링크</button>
+    <span class="sp"></span>
+    <button id="rules">❓ 규칙</button>
+    <button id="leave">나가기</button>
+  </header>
+  <div class="main">
+    <div class="left">
+      <div class="hud" id="hud"></div>
+      <div class="mapwrap"><svg class="map" id="map" viewBox="0 0 1100 520"></svg></div>
+      <div class="turnbar" id="turnbar"></div>
+    </div>
+    <aside class="side" id="side">
+      <div class="sec" id="s-main"></div>
+      <div class="sec" id="s-city"></div>
+      <div class="sec"><h3>내 손패</h3><div id="s-hand"></div></div>
+      <div class="sec"><h3>팀원</h3><div id="s-team"></div></div>
+      <div class="sec"><h3>최근 감염된 도시 (감염 버림 더미)</h3><div class="infd" id="s-inf"></div></div>
+      <div class="sec">
+        <div class="tabs"><button id="tb-log" class="on">기록</button><button id="tb-chat">채팅 <span id="chatn"></span></button></div>
+        <div class="feed" id="feed"></div>
+        <form class="chatbox" id="chatform"><input id="chatin" maxlength="200" placeholder="메시지"><button>전송</button></form>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="toast hidden" id="toast"></div>
+<div class="modal hidden" id="modal"><div class="box" id="mbox"></div></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); t.style.opacity = 1;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hidden'), 300); }, 2400);
+}
+async function post(path, body) {
+  const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: '서버 응답 오류' }));
+  if (!r.ok || j.error) throw new Error(j.error || '오류');
+  return j;
+}
+let skew = 0;
+let me = null, S = null, D = null, es = null, sel = null, tab = 'log', chatSeen = 0, unloading = false;
+addEventListener('pagehide', () => { unloading = true; });
+async function send(path, extra = {}) { try { await post(path, { ...me, ...extra }); return true; } catch (e) { toast(e.message); return false; } }
+const act = (type, extra = {}) => send('game', { op: 'act', type, ...extra });
+
+const COLORS = ['blue', 'yellow', 'purple', 'red'];
+const CK = { blue: '청색', yellow: '황색', purple: '자색', red: '적색' };
+const CHEX = { blue: '#4ea1ff', yellow: '#f5c84b', purple: '#b07cff', red: '#ff5a5f' };
+const PAWN = ['#ffffff', '#ff9f43', '#2ee6a8', '#ff6bcb'];
+let C = {}; // 도시 정보
+
+// ─── 접속 ───
+const params = new URLSearchParams(location.search);
+const roomParam = (params.get('room') || '').toUpperCase();
+$('code').value = roomParam;
+$('nick').value = store.get('outbreak:nick') || '';
+
+(async () => {
+  D = await fetch('/outbreak-data.json').then(r => r.json());
+  for (const [id, name, color, x, y, links] of D.cities) C[id] = { id, name, color, x, y, links };
+  const saved = roomParam && store.get('outbreak:' + roomParam);
+  if (saved) { me = saved; connect(); } else $('join').classList.remove('hidden');
+})();
+
+async function enterRoom(path, body) {
+  $('jerr').textContent = '';
+  try {
+    store.set('outbreak:nick', $('nick').value.trim());
+    const r = await post(path, { name: $('nick').value, ...body });
+    me = { room: r.room, pid: r.pid, token: r.token };
+    store.set('outbreak:' + r.room, me);
+    history.replaceState(null, '', '?room=' + r.room);
+    connect();
+  } catch (e) { $('jerr').textContent = e.message; }
+}
+$('do-create').onclick = () => enterRoom('create', {});
+$('do-join').onclick = () => enterRoom('join', { room: $('code').value });
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('do-join').click(); });
+
+function connect() {
+  $('join').classList.add('hidden'); $('game').classList.remove('hidden');
+  $('t-code').textContent = me.room;
+  const mine = es = new EventSource(`/events?room=${encodeURIComponent(me.room)}&pid=${encodeURIComponent(me.pid)}&token=${encodeURIComponent(me.token)}`);
+  es.onmessage = ev => {
+    const first = !S;
+    S = JSON.parse(ev.data);
+    skew = S.now - Date.now();
+    if (first) chatSeen = S.chat.length;
+    render();
+  };
+  es.onerror = () => {
+    if (mine.readyState !== 2) return;
+    setTimeout(async () => {
+      if (unloading || es !== mine) return;
+      const alive = await fetch('/health').then(r => r.ok).catch(() => false);
+      if (unloading || es !== mine) return;
+      if (alive) { store.del('outbreak:' + me.room); es = null; $('game').classList.add('hidden'); $('join').classList.remove('hidden'); $('jerr').textContent = '방이 사라졌거나 나간 상태예요. 다시 입장해 주세요.'; }
+      else { toast('서버와 연결이 끊겼어요. 다시 연결하는 중…'); setTimeout(() => { if (es === mine) connect(); }, 3000); }
+    }, 400);
+  };
+}
+
+$('copy').onclick = async () => {
+  const link = location.origin + '/?room=' + me.room;
+  try { await navigator.clipboard.writeText(link); toast('초대 링크를 복사했어요'); } catch { prompt('이 링크를 친구에게 보내세요', link); }
+};
+$('leave').onclick = async () => {
+  if (!confirm('방에서 나갈까요?')) return;
+  await send('leave'); store.del('outbreak:' + me.room); location.href = '/';
+};
+$('rules').onclick = showRules;
+$('tb-log').onclick = () => { tab = 'log'; renderFeed(); };
+$('tb-chat').onclick = () => { tab = 'chat'; renderFeed(); };
+$('chatform').onsubmit = e => { e.preventDefault(); const t = $('chatin').value.trim(); if (!t) return; $('chatin').value = ''; tab = 'chat'; send('chat', { text: t }); };
+
+// ─── 모달 ───
+function choose(title, options) {
+  return new Promise(resolve => {
+    const box = $('mbox'); box.replaceChildren(el('h4', null, title));
+    const opts = el('div', { class: 'opts' });
+    for (const o of options) opts.append(el('button', { onclick: () => { close(); resolve(o.value); } }, o.label));
+    opts.append(el('button', { style: 'background:transparent;color:var(--muted)', onclick: () => { close(); resolve(null); } }, '취소'));
+    box.append(opts);
+    const close = () => $('modal').classList.add('hidden');
+    $('modal').classList.remove('hidden');
+  });
+}
+let forecastOpen = false;
+function openForecast() {
+  if (forecastOpen) return;
+  forecastOpen = true;
+  let order = [...S.forecast.cards];
+  const box = $('mbox');
+  const draw = () => {
+    box.replaceChildren(el('h4', null, '🔮 감염 예측'), el('div', { class: 'help', style: 'margin-bottom:8px' }, '위에 있을수록 먼저 감염돼요. 화살표로 순서를 바꾸세요.'));
+    const list = el('div', { class: 'opts' });
+    order.forEach((c, i) => list.append(el('div', { style: `display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:#0a1222;border-left:4px solid ${CHEX[C[c].color]}` },
+      el('b', { style: 'width:18px' }, i + 1), el('span', { style: 'flex:1' }, C[c].name, ' ', el('span', { class: 'muted' }, `(큐브 ${COLORS.reduce((s, col) => s + S.cubes[c][col], 0)})`)),
+      el('button', { disabled: i === 0, onclick: () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); } }, '▲'),
+      el('button', { disabled: i === order.length - 1, onclick: () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); } }, '▼'))));
+    box.append(list, el('button', { class: 'primary', onclick: async () => {
+      if (await send('game', { op: 'forecast', order })) { $('modal').classList.add('hidden'); forecastOpen = false; }
+    } }, '이 순서로 확정'));
+  };
+  draw();
+  $('modal').classList.remove('hidden');
+}
+
+function showRules() {
+  const box = $('mbox'); box.replaceChildren();
+  const roles = Object.values(D.roles).map(r => el('div', null, el('b', null, r.name), ' — ', r.desc));
+  box.append(el('h4', null, '방역 작전 규칙'),
+    el('div', { class: 'help' },
+      el('p', null, el('b', null, '목표: '), '4가지 바이러스(청·황·자·적)의 백신을 모두 만들면 승리!'),
+      el('p', null, el('b', null, '패배: '), '확산 8번, 어떤 색 큐브가 바닥남, 또는 카드 더미가 떨어짐.'),
+      el('p', null, el('b', null, '내 차례 = 행동 4번: '), '인접 이동 · 직항(목적지 카드 버림) · 전세기(지금 도시 카드 버리고 아무 곳) · 연구소 셔틀 · 치료(큐브 1개 제거, 백신 있으면 전부) · 연구소 건설(지금 도시 카드) · 카드 주고받기(같은 도시에서 그 도시 카드) · 백신 개발(연구소에서 같은 색 5장).'),
+      el('p', null, el('b', null, '차례 끝: '), '카드 2장을 받고(☣️전염 폭발 카드면 감염 속도↑ + 새 도시에 큐브 3개), 감염 속도만큼 도시가 감염돼요. 큐브가 4개째 쌓이면 인접 도시로 확산!'),
+      el('p', null, el('b', null, '손패는 최대 7장. '), '이벤트 카드(금색)는 행동을 쓰지 않고 언제든 쓸 수 있어요. 누군가 이벤트 카드를 갖고 있으면 감염 단계 직전(15초), 전염 폭발 도중(30초)에 잠깐 멈춰서 쓸 기회를 줘요.'),
+      el('p', null, el('b', null, '난이도: '), '전염 폭발 카드 4장(입문) · 5장(보통) · 6장(어려움). 2~4명이 같이 해요.'),
+      el('p', null, el('b', null, '사용법: '), '지도에서 도시를 누르면 그 도시로 할 수 있는 행동이 오른쪽에 나와요.'),
+      el('div', null, el('b', null, '직업')), ...roles,
+      el('div', { style: 'margin-top:8px' }, el('b', null, '이벤트 카드')), ...Object.values(D.events).map(e => el('div', null, el('b', null, e.name), ' — ', e.desc))),
+    el('button', { class: 'primary', onclick: () => $('modal').classList.add('hidden') }, '닫기'));
+  $('modal').classList.remove('hidden');
+}
+$('modal').onclick = e => { if (e.target === $('modal') && !forecastOpen) $('modal').classList.add('hidden'); };
+
+// ─── 렌더 ───
+const myP = () => S.players.find(p => p.id === S.you);
+const pidx = id => S.players.findIndex(p => p.id === id);
+const pname = id => (S.players.find(p => p.id === id) || {}).name || '?';
+const roleName = r => (r && D.roles[r] ? D.roles[r].name : '');
+const cardName = c => (C[c] ? C[c].name : D.events[c] ? D.events[c].name : c);
+
+function render() {
+  if (!S || !D) return;
+  if (!myP()) { store.del('outbreak:' + me.room); location.href = '/'; return; }
+  const playing = S.phase === 'actions' || S.phase === 'discard';
+  if (!sel && myP().city) sel = myP().city;
+  renderHud(); renderMap(); followMe(); renderTurn(); renderMain(); renderCity(); renderHand(); renderTeam(); renderInf(); renderFeed();
+  const myTurn = playing && S.turn === S.you;
+  document.title = (myTurn ? '🟢 내 차례! — ' : '') + '방역 작전 ' + S.room;
+  if (myTurn && !render.was && navigator.vibrate) navigator.vibrate(100);
+  render.was = myTurn;
+}
+
+function renderHud() {
+  const h = $('hud'); h.replaceChildren();
+  if (!S.cubes) { h.append(el('span', { class: 'muted' }, '작전 대기 중 — 모두 모이면 방장이 시작해요')); return; }
+  const meter = el('span', { class: 'meter' }); for (let i = 0; i < 8; i++) meter.append(el('i', { class: i < S.outbreaks ? 'on' : '' }));
+  const rates = el('span', { class: 'rates' }); D.rates.forEach((r, i) => rates.append(el('b', { class: i === Math.min(S.rateIdx, D.rates.length - 1) ? 'on' : '' }, r)));
+  const cures = el('span', { class: 'cures' });
+  for (const c of COLORS) {
+    const st = S.cures[c];
+    cures.append(el('span', { class: 'vial ' + (st === 'eradicated' ? 'erad' : st ? 'cured' : ''), style: `color:${CHEX[c]}`, title: `${CK[c]}: ${st === 'eradicated' ? '박멸' : st ? '백신 완료' : '미개발'}` }, el('span', null, st === 'eradicated' ? '★' : st ? '✓' : '')));
+  }
+  const supply = el('span', null, el('span', { class: 'k' }, '남은 큐브'), ...COLORS.map(c => el('span', { style: `color:${CHEX[c]};margin-right:6px;font-weight:700` }, S.supply[c])));
+  h.append(...[
+    el('span', null, el('span', { class: 'k' }, `확산 ${S.outbreaks}/8`), meter),
+    el('span', null, el('span', { class: 'k' }, '감염 속도'), rates),
+    el('span', null, el('span', { class: 'k' }, '백신'), cures),
+    el('span', null, el('span', { class: 'k' }, '카드 더미'), el('b', null, S.playerDeck), el('span', { class: 'muted' }, ` (☣️ ${S.epidemicsLeft})`)),
+    S.skipInfect ? el('span', { style: 'color:var(--gold)' }, '🌙 다음 감염 건너뜀') : null,
+    supply].filter(Boolean));
+}
+
+function renderMap() {
+  const svg = $('map'); svg.replaceChildren();
+  // 배경 격자
+  const g0 = sv('g', { opacity: .35 });
+  for (let x = 0; x <= 1100; x += 55) g0.append(sv('line', { x1: x, y1: 0, x2: x, y2: 520, stroke: '#1c2a47', 'stroke-width': 1 }));
+  for (let y = 0; y <= 520; y += 52) g0.append(sv('line', { x1: 0, y1: y, x2: 1100, y2: y, stroke: '#1c2a47', 'stroke-width': 1 }));
+  svg.append(sv('rect', { x: 0, y: 0, width: 1100, height: 520, fill: '#0a1222' }), g0);
+  // 연결선
+  const me_ = myP();
+  const gl = sv('g', { stroke: '#ffffff', 'stroke-opacity': .18, 'stroke-width': 1.6 });
+  const wrap = new Set(D.wrap);
+  const drawn = new Set();
+  for (const a of Object.values(C)) for (const bId of a.links) {
+    const key = [a.id, bId].sort().join('-'); if (drawn.has(key)) continue; drawn.add(key);
+    const b = C[bId];
+    const hot = me_ && S.cubes && ((a.id === me_.city && bId === sel) || (bId === me_.city && a.id === sel));
+    const attrs = hot ? { stroke: '#4fd1a5', 'stroke-opacity': 1, 'stroke-width': 3 } : {};
+    if (wrap.has(a.id + '-' + bId) || wrap.has(bId + '-' + a.id)) {
+      const [l, r] = a.x < b.x ? [a, b] : [b, a];
+      gl.append(sv('line', { x1: l.x, y1: l.y, x2: 0, y2: (l.y + r.y) / 2, 'stroke-dasharray': '5 4', ...attrs }));
+      gl.append(sv('line', { x1: r.x, y1: r.y, x2: 1100, y2: (l.y + r.y) / 2, 'stroke-dasharray': '5 4', ...attrs }));
+    } else gl.append(sv('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...attrs }));
+  }
+  svg.append(gl);
+  // 도시
+  const adj = me_ && S.cubes ? new Set(C[me_.city].links) : new Set();
+  for (const c of Object.values(C)) {
+    const g = sv('g', { class: 'city', onclick: () => { sel = c.id; render(); } });
+    if (c.id === sel) g.append(sv('circle', { cx: c.x, cy: c.y, r: 17, fill: 'none', stroke: '#fff', 'stroke-width': 2.5 }));
+    else if (adj.has(c.id) && S.turn === S.you) g.append(sv('circle', { cx: c.x, cy: c.y, r: 14, fill: 'none', stroke: '#4fd1a5', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
+    g.append(sv('circle', { cx: c.x, cy: c.y, r: 18, fill: 'transparent' }));
+    g.append(sv('circle', { cx: c.x, cy: c.y, r: 9, fill: CHEX[c.color], stroke: '#0a1222', 'stroke-width': 2 }));
+    if (S.stations.includes(c.id)) g.append(sv('path', { d: `M${c.x - 7} ${c.y - 12} l7 -7 l7 7 v7 h-14 z`, fill: '#ffffff', stroke: '#0a1222', 'stroke-width': 1.5 }));
+    g.append(sv('text', { x: c.x, y: c.y + 24, 'text-anchor': 'middle' }, c.name));
+    // 큐브
+    if (S.cubes) {
+      let k = 0;
+      for (const col of COLORS) for (let i = 0; i < S.cubes[c.id][col]; i++, k++) {
+        g.append(sv('rect', { x: c.x + 12 + (k % 3) * 9, y: c.y - 10 + Math.floor(k / 3) * 9, width: 7.5, height: 7.5, rx: 1.5, fill: CHEX[col], stroke: '#000', 'stroke-width': 1 }));
+      }
+      const tot = COLORS.reduce((s, col) => s + S.cubes[c.id][col], 0);
+      if (COLORS.some(col => S.cubes[c.id][col] === 3)) g.append(sv('circle', { cx: c.x, cy: c.y, r: 12, fill: 'none', stroke: '#ff5a5f', 'stroke-width': 2, opacity: .9 }));
+      void tot;
+    }
+    svg.append(g);
+  }
+  // 말
+  if (S.cubes) {
+    const byCity = {};
+    S.players.forEach((p, i) => { (byCity[p.city] = byCity[p.city] || []).push(i); });
+    for (const [cid, list] of Object.entries(byCity)) {
+      const c = C[cid];
+      list.forEach((i, k) => {
+        const x = c.x - 19 - k * 13, y = c.y - 6;
+        svg.append(sv('g', null,
+          sv('circle', { cx: x, cy: y, r: 7, fill: PAWN[i], stroke: '#000', 'stroke-width': 2 }),
+          sv('text', { x, y: y + 3.5, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 800, fill: '#000' }, S.players[i].name.slice(0, 1))));
+      });
+    }
+  }
+}
+
+// 좁은 화면에서는 내 말이 움직이면 지도를 내 위치로 스크롤
+function followMe() {
+  const p = myP(); if (!p || !S.cubes) return;
+  if (followMe.last === p.city) return;
+  followMe.last = p.city;
+  const w = document.querySelector('.mapwrap'), svg = $('map');
+  if (svg.clientWidth <= w.clientWidth + 2) return;
+  const c = C[p.city];
+  w.scrollTo({ left: c.x * (svg.clientWidth / 1100) - w.clientWidth / 2, behavior: followMe.done ? 'smooth' : 'auto' });
+  followMe.done = true;
+}
+
+function renderTurn() {
+  const t = $('turnbar'); t.replaceChildren();
+  if (S.phase === 'lobby') { t.append(el('span', { class: 'muted' }, `대기실 · ${S.players.length}/4명`)); return; }
+  if (S.phase === 'over') { t.append(el('b', null, S.result && S.result.win ? '🎉 승리!' : '💀 작전 실패'), el('span', { class: 'muted' }, S.result ? S.result.reason : '')); return; }
+  S.players.forEach((p, i) => t.append(el('span', { class: 'pill' + (p.id === S.turn ? ' me' : '') },
+    el('span', { class: 'dot', style: `background:${PAWN[i]};width:9px;height:9px;margin-right:5px` }), p.name)));
+  if (S.forecast) t.append(el('b', { style: 'color:var(--gold)' }, `🔮 ${pname(S.forecast.pid)} 님 감염 예측 중`));
+  else if (S.phase === 'discard') t.append(el('b', { style: 'color:var(--gold)' }, `✋ ${pname(S.pendingDiscard)} 님이 손패를 7장으로 줄여야 해요`));
+  else if (S.phase === 'epidemic') t.append(el('b', { style: 'color:var(--warn)' }, '☣️ 전염 폭발 — 잠깐 멈춤'));
+  else if (S.phase === 'preinfect') t.append(el('b', { style: 'color:var(--gold)' }, `🦠 감염 단계 직전${S.skipInfect ? ' (고요한 하루)' : ''}`));
+  else t.append(el('span', null, `${pname(S.turn)} 님 차례 · 남은 행동 `, el('b', null, S.actionsLeft)));
+}
+
+function renderMain() {
+  const s = $('s-main'); s.replaceChildren();
+  const isHost = S.hostId === S.you;
+  if (S.phase === 'lobby' || S.phase === 'over') {
+    if (S.phase === 'over' && S.result) s.append(el('div', { class: 'banner ' + (S.result.win ? 'win' : 'lose') }, S.result.win ? '🎉 승리! ' : '💀 패배 — ', S.result.reason));
+    s.append(el('h3', null, S.phase === 'over' ? '다시 하기' : '대기실'),
+      el('div', { class: 'help' }, `참가자: ${S.players.map(p => p.name).join(', ')} (2~4명)`));
+    if (isHost) {
+      const diff = el('select', { style: 'margin:8px 0' },
+        el('option', { value: 4 }, '입문 (전염 카드 4장)'), el('option', { value: 5 }, '보통 (5장)'), el('option', { value: 6 }, '어려움 (6장)'));
+      diff.value = store.get('outbreak-diff') || 5;
+      diff.onchange = () => store.set('outbreak-diff', diff.value);
+      s.append(diff, el('button', { class: 'primary', style: 'margin-top:4px', disabled: S.players.length < 2, onclick: () => send('start', { difficulty: diff.value }) }, S.players.length < 2 ? '2명 이상 모이면 시작할 수 있어요' : S.phase === 'over' ? '새 작전 시작' : '작전 시작'));
+    } else s.append(el('div', { class: 'help', style: 'margin-top:8px' }, '방장이 시작하기를 기다리는 중이에요.'));
+    s.append(el('div', { class: 'help', style: 'margin-top:10px' }, '처음이라면 위의 ', el('b', null, '❓ 규칙'), '을 먼저 읽어 보세요.'));
+    return;
+  }
+  const p = myP();
+  const myTurn = S.turn === S.you && S.phase === 'actions' && !S.forecast;
+  if (S.forecast) {
+    if (S.forecast.pid === S.you && S.forecast.cards) { s.append(el('div', { class: 'banner win' }, '🔮 감염 예측: 순서를 정해 주세요')); openForecast(); }
+    else s.append(el('div', { class: 'banner win' }, `🔮 ${pname(S.forecast.pid)} 님이 감염 더미 순서를 정하는 중…`));
+  }
+  if ((S.phase === 'epidemic' || S.phase === 'preinfect') && !S.forecast) {
+    const left = Math.max(0, Math.ceil((S.pausedUntil - (Date.now() + skew)) / 1000));
+    const txt = S.phase === 'epidemic'
+      ? '☣️ 전염 폭발! 감염 버림 더미를 다시 섞기 전이에요. “감염 기록 삭제”를 쓰려면 지금 쓰세요.'
+      : `🦠 곧 감염 단계(${S.rate}장)예요. 쓰고 싶은 이벤트 카드가 있으면 지금 쓰세요.`;
+    s.append(el('div', { class: 'banner lose', style: 'margin-bottom:10px' }, txt,
+      el('div', { style: 'margin-top:8px;display:flex;gap:8px;align-items:center' },
+        el('button', { class: 'go', style: 'background:#1d3b33;color:#bff3df', onclick: () => send('game', { op: 'continue' }) }, '계속 진행'),
+        el('span', { class: 'help' }, `${left}초 뒤 자동 진행`))));
+  }
+  s.append(el('h3', null, `내 역할: ${roleName(p.role)}`), el('div', { class: 'help' }, D.roles[p.role] ? D.roles[p.role].desc : ''));
+  if (S.phase === 'discard' && S.pendingDiscard === S.you) s.append(el('div', { class: 'banner lose', style: 'margin:10px 0 0' }, '손패가 7장을 넘었어요. 아래 “내 손패”에서 버릴 카드를 고르거나 이벤트 카드를 쓰세요.'));
+  if (!myTurn) return;
+
+  // 지금 도시에서 할 수 있는 행동
+  const here = p.city, acts = el('div', { class: 'acts', style: 'margin-top:10px' });
+  for (const c of COLORS) if (S.cubes[here][c]) {
+    const all = p.role === 'medic' || S.cures[c];
+    acts.append(el('button', { style: `border-left:4px solid ${CHEX[c]}`, onclick: () => act('treat', { color: c }) }, `💊 ${CK[c]} 치료${all ? ' (전부)' : ''}`));
+  }
+  if (!S.stations.includes(here) && (p.role === 'engineer' || p.hand.includes(here))) {
+    acts.append(el('button', { onclick: async () => {
+      let remove;
+      if (S.stations.length >= 6) { remove = await choose('연구소가 6개예요. 하나를 없애세요', S.stations.map(x => ({ label: C[x].name, value: x }))); if (!remove) return; }
+      act('build', { remove });
+    } }, `🏥 연구소 건설${p.role === 'engineer' ? '' : ` (${C[here].name} 카드)`}`));
+  }
+  if (S.stations.includes(here)) {
+    const need = p.role === 'scientist' ? 4 : 5;
+    for (const c of COLORS) {
+      if (S.cures[c]) continue;
+      const have = p.hand.filter(x => C[x] && C[x].color === c);
+      if (have.length >= need) acts.append(el('button', { class: 'go', onclick: async () => {
+        let cards;
+        if (have.length > need) {
+          // 어떤 카드를 남길지 고르기
+          const keepN = have.length - need;
+          const keep = [];
+          for (let k = 0; k < keepN; k++) {
+            const v = await choose(`백신에 쓰지 않고 남길 카드 (${k + 1}/${keepN})`, have.filter(x => !keep.includes(x)).map(x => ({ label: C[x].name, value: x })));
+            if (!v) return; keep.push(v);
+          }
+          cards = have.filter(x => !keep.includes(x));
+        }
+        act('cure', { color: c, cards });
+      } }, `💉 ${CK[c]} 백신 개발 (${need}장)`));
+    }
+  }
+  const pickCity = (title, list) => choose(title, sortHand(list).map(x => ({ label: C[x].name, value: x })));
+  for (const o of S.players) {
+    if (o.id === S.you || o.city !== here) continue;
+    if (p.role === 'researcher') {
+      const mine = p.hand.filter(x => C[x]);
+      if (mine.length) acts.append(el('button', { onclick: async () => { const c = await pickCity(`${o.name}에게 줄 카드`, mine); if (c) act('give', { with: o.id, card: c }); } }, `🤝 ${o.name}에게 카드 주기`));
+    } else if (p.hand.includes(here)) acts.append(el('button', { onclick: () => act('give', { with: o.id, card: here }) }, `🤝 ${o.name}에게 ${C[here].name} 카드 주기`));
+    if (o.role === 'researcher') {
+      const theirs = o.hand.filter(x => C[x]);
+      if (theirs.length) acts.append(el('button', { onclick: async () => { const c = await pickCity(`${o.name}에게서 받을 카드`, theirs); if (c) act('take', { with: o.id, card: c }); } }, `🤝 ${o.name}에게서 카드 받기`));
+    } else if (o.hand.includes(here)) acts.append(el('button', { onclick: () => act('take', { with: o.id, card: here }) }, `🤝 ${o.name}에게서 ${C[here].name} 카드 받기`));
+  }
+  if (p.role === 'planner' && !p.stored) for (const ev of [...new Set(S.discardEvents)])
+    acts.append(el('button', { onclick: () => act('plan', { card: ev }) }, `📋 ${D.events[ev].name} 회수해서 보관`));
+  acts.append(el('button', { class: 'end', onclick: () => { if (confirm(`남은 행동 ${S.actionsLeft}번을 쓰지 않고 차례를 끝낼까요?`)) act('pass'); } }, '⏭ 차례 끝내기'));
+  s.append(el('h3', { style: 'margin-top:12px' }, `지금 위치: ${C[here].name} — 여기서 할 수 있는 행동`), acts);
+}
+
+function renderCity() {
+  const s = $('s-city'); s.replaceChildren();
+  if (!sel || !S.cubes) { s.classList.add('hidden'); return; }
+  s.classList.remove('hidden');
+  const c = C[sel], p = myP();
+  const cubes = COLORS.filter(col => S.cubes[sel][col]).map(col => el('span', { style: `color:${CHEX[col]};margin-right:8px` }, `■ ${S.cubes[sel][col]}`));
+  const pawns = S.players.filter(x => x.city === sel).map(x => x.name);
+  s.append(el('div', { class: 'cityhead' }, el('span', { class: 'dot', style: `background:${CHEX[c.color]}` }), el('b', null, c.name),
+    S.stations.includes(sel) ? el('span', { class: 'role' }, '🏥 연구소') : null),
+    el('div', { class: 'help' }, cubes.length ? cubes : '감염 없음', pawns.length ? ` · 대원: ${pawns.join(', ')}` : '', el('br'), '연결: ', c.links.map(l => C[l].name).join(', ')));
+  const myTurn = S.turn === S.you && S.phase === 'actions';
+  if (!myTurn || sel === p.city) return;
+  const acts = el('div', { class: 'acts', style: 'margin-top:8px' });
+  if (C[p.city].links.includes(sel)) acts.append(el('button', { class: 'go', onclick: () => act('move', { to: sel }) }, '🚶 여기로 이동'));
+  if (p.hand.includes(sel)) acts.append(el('button', { onclick: () => act('direct', { to: sel }) }, `✈️ 직항 (${c.name} 카드)`));
+  if (p.hand.includes(p.city)) acts.append(el('button', { onclick: () => act('charter', { to: sel }) }, `🛩 전세기 (${C[p.city].name} 카드)`));
+  if (S.stations.includes(sel) && S.stations.includes(p.city)) acts.append(el('button', { class: 'go', onclick: () => act('shuttle', { to: sel }) }, '🚄 연구소 셔틀'));
+  if (p.role === 'engineer' && !S.opsUsed && S.stations.includes(p.city) && p.hand.some(x => C[x]))
+    acts.append(el('button', { onclick: async () => {
+      const c = await choose('버릴 도시 카드 (아무거나 1장)', sortHand(p.hand.filter(x => C[x])).map(x => ({ label: C[x].name, value: x })));
+      if (c) act('opsmove', { to: sel, card: c });
+    } }, '🛫 특수 이동 (아무 도시 카드 1장)'));
+  if (p.role === 'logistics') for (const o of S.players) {
+    if (o.city === sel) continue;
+    const opts = [];
+    if (S.players.some(x => x.id !== o.id && x.city === sel)) opts.push({ how: 'pawn', label: '대원이 있는 도시로' });
+    if (o.id !== S.you) {
+      if (C[o.city].links.includes(sel)) opts.push({ how: 'move', label: '인접 이동' });
+      if (p.hand.includes(sel)) opts.push({ how: 'direct', label: `직항 (내 ${C[sel].name} 카드)` });
+      if (p.hand.includes(o.city)) opts.push({ how: 'charter', label: `전세기 (내 ${C[o.city].name} 카드)` });
+      if (S.stations.includes(o.city) && S.stations.includes(sel)) opts.push({ how: 'shuttle', label: '연구소 셔틀' });
+    }
+    if (!opts.length) continue;
+    acts.append(el('button', { onclick: async () => {
+      const how = opts.length === 1 ? opts[0].how : await choose(`${o.name} 님을 어떻게 보낼까요?`, opts.map(x => ({ label: x.label, value: x.how })));
+      if (how) act('dispatch', { target: o.id, to: sel, how });
+    } }, `📦 ${o.id === S.you ? '나' : o.name + ' 님'} 여기로 보내기`));
+  }
+  if (!acts.children.length) acts.append(el('span', { class: 'help' }, '여기로 바로 갈 방법이 없어요. 인접 도시(점선 표시)로 이동하거나 카드를 쓰세요.'));
+  s.append(el('h3', { style: 'margin-top:10px' }, '이 도시로'), acts);
+}
+
+async function playEvent(card) {
+  const b = { op: 'event', card };
+  if (card === 'ev:airlift') {
+    const t = await choose('누구를 옮길까요?', S.players.map(p => ({ label: p.name, value: p.id }))); if (!t) return;
+    const to = await choose('어디로? (지도에서 선택한 도시를 쓰려면 그 도시를 고르세요)', [
+      ...(sel ? [{ label: `📍 선택한 도시: ${C[sel].name}`, value: sel }] : []),
+      ...Object.values(C).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(c => ({ label: c.name, value: c.id }))]);
+    if (!to) return; b.target = t; b.to = to;
+  } else if (card === 'ev:station') {
+    const to = await choose('어디에 연구소를 지을까요?', [
+      ...(sel && !S.stations.includes(sel) ? [{ label: `📍 선택한 도시: ${C[sel].name}`, value: sel }] : []),
+      ...Object.values(C).filter(c => !S.stations.includes(c.id)).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(c => ({ label: c.name, value: c.id }))]);
+    if (!to) return; b.to = to;
+    if (S.stations.length >= 6) { const r = await choose('연구소가 6개예요. 하나를 없애세요', S.stations.map(x => ({ label: C[x].name, value: x }))); if (!r) return; b.remove = r; }
+  } else if (card === 'ev:quiet') {
+    if (!confirm('다음 감염 단계를 건너뛸까요?')) return;
+  } else if (card === 'ev:forecast') {
+    if (!confirm('감염 더미 맨 위 6장을 보고 순서를 정할까요?')) return;
+  } else if (card === 'ev:purge') {
+    if (!S.infDiscard.length) return toast('감염 버림 더미가 비어 있어요');
+    const t = await choose('감염 기록에서 지울 도시', S.infDiscard.map(x => ({ label: C[x].name, value: x }))); if (!t) return;
+    b.target = t;
+  }
+  send('game', b);
+}
+
+function cardEl(c, { canPlay, canDiscard, owner } = {}) {
+  const ev = !C[c];
+  const e = el('span', { class: 'card' + (ev ? ' ev' : ''), style: ev ? '' : `border-left-color:${CHEX[C[c].color]}`, title: ev ? D.events[c].desc : '지도에서 보기',
+    onclick: () => { if (!ev) { sel = c; render(); } } }, ev ? '⚡ ' + D.events[c].name : C[c].name);
+  if (ev && canPlay) e.append(el('button', { onclick: ev2 => { ev2.stopPropagation(); playEvent(c); } }, '사용'));
+  if (canDiscard) e.append(el('button', { class: 'del', onclick: ev2 => { ev2.stopPropagation(); send('game', { op: 'discard', card: c }); } }, '버리기'));
+  void owner;
+  return e;
+}
+const sortHand = h => [...h].sort((a, b) => (C[a] ? COLORS.indexOf(C[a].color) : 9) - (C[b] ? COLORS.indexOf(C[b].color) : 9) || cardName(a).localeCompare(cardName(b), 'ko'));
+
+function renderHand() {
+  const s = $('s-hand'); s.replaceChildren();
+  const p = myP();
+  if (!S.cubes) { s.append(el('span', { class: 'help' }, '게임이 시작되면 카드를 받아요')); return; }
+  const playing = ['actions', 'discard', 'epidemic', 'preinfect'].includes(S.phase) && !S.forecast;
+  const mustDiscard = S.phase === 'discard' && S.pendingDiscard === S.you && !S.forecast;
+  const cards = el('div', { class: 'cards' });
+  for (const c of sortHand(p.hand)) cards.append(cardEl(c, { canPlay: playing, canDiscard: mustDiscard }));
+  if (!p.hand.length) cards.append(el('span', { class: 'help' }, '카드 없음'));
+  if (p.stored) { const st = cardEl(p.stored, { canPlay: playing }); st.prepend('📋 보관: '); cards.append(st); }
+  const counts = COLORS.map(col => [col, p.hand.filter(x => C[x] && C[x].color === col).length]).filter(x => x[1]);
+  s.append(cards, el('div', { class: 'help', style: 'margin-top:6px' }, `${p.hand.length}/7장 · `, ...counts.map(([col, n]) => el('span', { style: `color:${CHEX[col]};margin-right:6px` }, `${CK[col]} ${n}`))));
+}
+
+function renderTeam() {
+  const s = $('s-team'); s.replaceChildren();
+  S.players.forEach((p, i) => {
+    const row = el('div', { class: 'player' },
+      el('div', { class: 'top' }, el('span', { class: 'pawn', style: `background:${PAWN[i]}` }), el('b', null, p.name + (p.id === S.you ? ' (나)' : '')),
+        p.role ? el('span', { class: 'role', title: D.roles[p.role].desc }, roleName(p.role)) : null,
+        S.hostId === p.id ? el('span', { class: 'role' }, '방장') : null,
+        S.online.includes(p.id) ? null : el('span', { class: 'role', style: 'color:var(--warn)' }, '연결 끊김'),
+        S.cubes ? el('span', { class: 'where' }, '📍 ' + C[p.city].name) : null));
+    if (S.cubes && p.id !== S.you) {
+      const cards = el('div', { class: 'cards' });
+      const mustDiscard = S.phase === 'discard' && S.pendingDiscard === p.id;
+      for (const c of sortHand(p.hand)) cards.append(cardEl(c, {}));
+      if (!p.hand.length) cards.append(el('span', { class: 'help' }, '카드 없음'));
+      if (p.stored) { const st = cardEl(p.stored, {}); st.prepend('📋 '); cards.append(st); }
+      row.append(cards);
+      if (mustDiscard) row.append(el('div', { class: 'help', style: 'color:var(--gold)' }, '손패 정리 중…'));
+    }
+    s.append(row);
+  });
+}
+
+function renderInf() {
+  const s = $('s-inf'); s.replaceChildren();
+  if (!S.infDiscard.length) { s.append(el('span', { class: 'help' }, '없음')); return; }
+  for (const c of [...S.infDiscard].reverse()) s.append(el('span', { style: `border-left-color:${CHEX[C[c].color]}` }, C[c].name));
+}
+
+setInterval(() => { if (S && (S.phase === 'epidemic' || S.phase === 'preinfect')) renderMain(); }, 1000);
+
+function renderFeed() {
+  if (!S) return;
+  $('tb-log').classList.toggle('on', tab === 'log'); $('tb-chat').classList.toggle('on', tab === 'chat');
+  if (tab === 'chat') chatSeen = S.chat.length;
+  const unread = S.chat.length - chatSeen;
+  $('chatn').textContent = unread > 0 ? `(${unread})` : '';
+  const f = $('feed');
+  const atBottom = f.scrollHeight - f.scrollTop - f.clientHeight < 40;
+  f.replaceChildren();
+  if (tab === 'log') for (const l of S.log) f.append(el('div', { class: l.msg.startsWith('──') ? 'h' : 'l' }, l.msg));
+  else { if (!S.chat.length) f.append(el('div', { class: 'l' }, '아직 메시지가 없어요')); for (const c of S.chat) f.append(el('div', { class: 'c' }, el('b', null, c.name), c.text)); }
+  if (atBottom || renderFeed.tab !== tab) f.scrollTop = f.scrollHeight;
+  renderFeed.tab = tab;
+}
+</script>
+</body>
+</html>

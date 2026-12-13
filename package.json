@@ -1,0 +1,12 @@
+{
+  "name": "outbreak-night",
+  "version": "1.0.0",
+  "description": "친구들과 같이 하는 협력 방역 보드게임",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/sim-outbreak.js && node test/rules-outbreak.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
